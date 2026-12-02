@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: todo-backend
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  jobLabel: app.kubernetes.io/name
+  namespaceSelector:
+    matchNames:
+      - msa-azure
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-backend
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
