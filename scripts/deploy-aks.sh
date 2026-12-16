@@ -11,6 +11,13 @@ if [[ ! $APP_SHA =~ ^[0-9a-f]{40}$ ]]; then
   exit 1
 fi
 
+for tool in az kubectl kubelogin git sed grep curl python3; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    printf 'Required deployment tool is not installed: %s\n' "$tool" >&2
+    exit 1
+  fi
+done
+
 namespace=msa-azure
 work_dir=$(mktemp -d)
 forward_pid=''
@@ -19,8 +26,7 @@ cleanup() {
     kill "$forward_pid" 2>/dev/null || true
     wait "$forward_pid" 2>/dev/null || true
   fi
-  rm -f -- "$work_dir/kubeconfig" "$work_dir/manifests.yaml" "$work_dir/forward.log" \
-    "$work_dir/kubectl" "$work_dir/kubelogin"
+  rm -f -- "$work_dir/kubeconfig" "$work_dir/manifests.yaml" "$work_dir/forward.log"
   rmdir -- "$work_dir"
 }
 trap cleanup EXIT
@@ -31,12 +37,6 @@ if [[ ! $registry =~ ^[a-z0-9.-]+$ ]]; then
   printf 'ACR did not return a usable login server.\n' >&2
   exit 1
 fi
-
-cluster_version=$(az aks show --resource-group "$AZURE_RESOURCE_GROUP" --name "$AKS_NAME" \
-  --query currentKubernetesVersion -o tsv)
-az aks install-cli --client-version "v$cluster_version" \
-  --install-location "$work_dir/kubectl" --kubelogin-install-location "$work_dir/kubelogin"
-export PATH="$work_dir:$PATH"
 
 kubectl kustomize deploy/aks \
   | sed -E "s#^( *(- )?image: )todo-(backend|frontend)\$#\1$registry/todo/\3:$APP_SHA#" \
